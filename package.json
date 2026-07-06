@@ -1,0 +1,14 @@
+{
+  "name": "zdesigner",
+  "version": "1.0.0",
+  "description": "agent for design build on top on claude agent sdk",
+  "main": "dist/index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1",
+    "dev": "",
+    "start": "",
+    "build": ""
+  },
+  "author": "samuel uwayo",
+  "license": "ISC"
+}
