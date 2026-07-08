@@ -1,14 +1,30 @@
 {
   "name": "zdesigner",
   "version": "1.0.0",
-  "description": "agent for design build on top on claude agent sdk",
+  "description": "Multi-agent design assistant built on Claude Agent SDK",
   "main": "dist/index.js",
-  "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1",
-    "dev": "",
-    "start": "",
-    "build": ""
+  "type": "module",
+  "bin": {
+    "zdesigner": "./bin/zdesigner.sh"
   },
-  "author": "samuel uwayo",
+  "scripts": {
+    "dev": "tsx watch index.ts",
+    "build": "tsc",
+    "start": "node dist/index.js",
+    "postinstall": "npx playwright install chromium 2>/dev/null || true"
+  },
+  "dependencies": {
+    "@anthropic-ai/claude-agent-sdk": "^0.3.144",
+    "dotenv": "^17.4.2",
+    "express": "^4.21.0",
+    "playwright": "^1.61.1"
+  },
+  "devDependencies": {
+    "@types/express": "^4.17.21",
+    "@types/node": "^22.0.0",
+    "tsx": "^4.19.0",
+    "typescript": "^5.6.0"
+  },
+  "author": "Samuel Uwayo",
   "license": "ISC"
 }

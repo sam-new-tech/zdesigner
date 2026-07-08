@@ -1,0 +1,662 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Zdesigner — Multi-Agent Design Assistant</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;450;500;550;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark.min.css" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+  <style>
+    :root {
+      --primary: #D1FE17;
+      --secondary: #414C16;
+      --accent: #D1FE17;
+      --bg: #131416;
+      --bg-surface: #1A1D20;
+      --bg-elevated: #1D2016;
+      --border: #222716;
+      --text-muted: #414C16;
+      --radius: 10px;
+    }
+
+    * { font-family: 'Roboto', ui-sans-serif, system-ui, -apple-system, sans-serif; }
+    body { background: var(--bg); color: rgba(255,255,255,.92); }
+
+    .font-mono { font-family: 'JetBrains Mono', 'SF Mono', 'Fira Code', monospace !important; }
+
+    /* No scrollbars - keep scrollable */
+    * { scrollbar-width: none; }
+    *::-webkit-scrollbar { display: none; }
+
+    /* Animations */
+    .agent-enter { animation: slideUp .35s cubic-bezier(.16,1,.3,1); }
+    @keyframes slideUp { from { opacity: 0; transform: translateY(12px) scale(.97); } to { opacity: 1; transform: translateY(0) scale(1); } }
+
+    .fade-in { animation: fadeIn .25s ease-out; }
+    @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+    .pulse-dot { animation: pulse 1.8s ease-in-out infinite; }
+    @keyframes pulse { 0%, 100% { opacity: .3; transform: scale(1); } 50% { opacity: 1; transform: scale(1.15); } }
+
+    .shimmer {
+      background: linear-gradient(90deg, var(--bg-surface) 25%, var(--bg-elevated) 50%, var(--bg-surface) 75%);
+      background-size: 200% 100%;
+      animation: shimmer 1.5s infinite;
+    }
+    @keyframes shimmer { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
+
+    .typing-cursor::after { content: ''; display: inline-block; width: 2px; height: 1em; background: var(--primary); margin-left: 2px; animation: blink 1s step-end infinite; vertical-align: text-bottom; }
+    @keyframes blink { 50% { opacity: 0; } }
+
+    /* Glass */
+    .glass { background: rgba(19,20,22,.75); backdrop-filter: blur(16px) saturate(1.4); -webkit-backdrop-filter: blur(16px) saturate(1.4); }
+
+    /* Tool call */
+    .tool-card { border-left: 2px solid transparent; transition: border-color .2s, background .2s; }
+    .tool-card:hover { border-left-color: var(--primary); background: rgba(209,254,23,.03); }
+
+    /* Markdown prose styles */
+    .prose-z {
+      line-height: 1.65;
+      word-wrap: break-word;
+    }
+    .prose-z p { margin: .4em 0; }
+    .prose-z p:first-child { margin-top: 0; }
+    .prose-z p:last-child { margin-bottom: 0; }
+    .prose-z strong { font-weight: 600; color: #fff; }
+    .prose-z em { color: rgba(255,255,255,.8); }
+    .prose-z a { color: var(--primary); text-decoration: underline; text-underline-offset: 2px; text-decoration-thickness: 1px; text-decoration-color: rgba(209,254,23,.4); }
+    .prose-z a:hover { text-decoration-color: var(--primary); }
+    .prose-z h1, .prose-z h2, .prose-z h3, .prose-z h4 { font-weight: 600; color: #fff; margin: .8em 0 .3em; letter-spacing: -.01em; }
+    .prose-z h1 { font-size: 1.35em; }
+    .prose-z h2 { font-size: 1.15em; }
+    .prose-z h3 { font-size: 1.05em; }
+    .prose-z h4 { font-size: 1em; }
+    .prose-z ul, .prose-z ol { margin: .4em 0; padding-left: 1.5em; }
+    .prose-z li { margin: .15em 0; }
+    .prose-z li::marker { color: var(--primary); }
+    .prose-z blockquote {
+      border-left: 3px solid var(--primary);
+      padding-left: 1em;
+      margin: .6em 0;
+      color: rgba(255,255,255,.65);
+      font-style: italic;
+    }
+    .prose-z hr { border: none; border-top: 1px solid var(--border); margin: 1em 0; }
+    .prose-z table { border-collapse: collapse; width: 100%; margin: .6em 0; font-size: .85em; }
+    .prose-z th, .prose-z td { border: 1px solid var(--border); padding: 6px 10px; text-align: left; }
+    .prose-z th { background: var(--bg-surface); font-weight: 600; color: #fff; }
+    .prose-z td { color: rgba(255,255,255,.8); }
+    .prose-z img { max-width: 100%; border-radius: var(--radius); margin: .6em 0; }
+
+    /* Code blocks */
+    .prose-z code {
+      font-family: 'JetBrains Mono', 'SF Mono', 'Fira Code', monospace !important;
+      font-size: .85em;
+    }
+    .prose-z p code, .prose-z li code {
+      background: var(--bg-surface);
+      padding: 1px 5px;
+      border-radius: 4px;
+      color: var(--primary);
+    }
+    .prose-z pre {
+      background: #0D0E10 !important;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 0;
+      margin: .6em 0;
+      overflow: hidden;
+      position: relative;
+    }
+    .prose-z pre code {
+      display: block;
+      padding: 14px 16px;
+      overflow-x: auto;
+      font-size: .82em;
+      line-height: 1.55;
+      background: none !important;
+      color: inherit !important;
+    }
+    .code-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 6px 14px;
+      background: rgba(255,255,255,.04);
+      border-bottom: 1px solid var(--border);
+      font-size: .7em;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: .04em;
+    }
+    .copy-btn {
+      background: none;
+      border: none;
+      color: var(--text-muted);
+      cursor: pointer;
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-size: .85em;
+      transition: color .15s;
+    }
+    .copy-btn:hover { color: var(--primary); }
+
+    /* Thoughts / reasoning */
+    .thought-block {
+      border-left: 2px solid var(--secondary);
+      padding: 8px 14px;
+      margin: 8px 0;
+      background: rgba(65,76,22,.08);
+      border-radius: 0 var(--radius) var(--radius) 0;
+    }
+
+    /* Task card */
+    .task-card {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 14px;
+      border-radius: var(--radius);
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      font-size: .8em;
+      transition: background .2s;
+    }
+
+    /* Input auto-resize */
+    textarea { field-sizing: content; }
+
+    /* Mobile */
+    @media (max-width: 768px) {
+      .sidebar { display: none; }
+      .sidebar-open .sidebar { display: flex; position: fixed; inset: 0; z-index: 50; width: 100%; }
+    }
+  </style>
+</head>
+<body class="h-screen overflow-hidden flex">
+
+<!-- Sidebar Overlay (mobile) -->
+<div id="sidebarOverlay" class="hidden fixed inset-0 bg-black/40 z-40" onclick="toggleSidebar()"></div>
+
+<!-- Sidebar -->
+<aside id="sidebar" class="sidebar w-72 flex-shrink-0 border-r border-[var(--border)] flex flex-col bg-[var(--bg)] z-50">
+  <!-- Brand -->
+  <div class="px-4 h-14 flex items-center gap-3 border-b border-[var(--border)]">
+    <div class="w-8 h-8 rounded-xl bg-[var(--primary)] flex items-center justify-center flex-shrink-0">
+      <svg class="w-5 h-5 text-[#14151A]" viewBox="0 0 20 20" fill="currentColor">
+        <path d="M18.3498 9.83713L18.3339 9.65759C18.1831 7.93447 17.0963 4.69261 14.0816 4.69261C11.8445 4.69261 10.1545 6.97097 8.66311 8.97967C7.47302 10.5883 6.4419 11.9683 5.3073 11.9683C5.00574 11.9357 4.61708 11.7805 4.3792 11.4294C4.16497 11.1108 4.10948 10.7026 4.22046 10.2126C4.39489 9.43684 5.39463 8.7182 6.44963 7.95063C7.02864 7.54238 7.6238 7.10955 8.03634 6.69311C9.22643 5.5091 9.82932 4.65164 9.82932 3.2717C9.82932 1.89176 9.09157 1.20565 8.47276 0.911636C7.23514 0.323844 5.41851 0.666781 4.26026 1.69583C4.08583 1.85922 3.91117 2.01418 3.75243 2.16119C2.58622 3.23097 1.80094 3.95781 0 3.40232V5.63972C2.38791 6.72588 4.39512 4.65164 5.15675 3.69633C5.74372 3.06758 6.36253 2.70006 6.82283 2.70006H6.84671C7.05298 2.70825 7.22741 2.78995 7.35454 2.93696C7.56081 3.18204 7.64018 3.46786 7.60038 3.78622C7.51305 4.45594 6.83875 5.23967 5.60113 6.09713C4.14928 7.10159 1.7218 8.78374 1.53122 10.8987C1.3884 12.4177 2.15003 13.9365 3.34012 14.5243C6.11669 15.8798 7.80665 13.5444 9.5994 11.0783C10.9719 9.1756 12.273 7.37103 14.0818 7.37103C15.7081 7.37103 16.311 8.75916 16.311 9.63301V9.80459L16.1523 9.83713C12.2095 10.5558 10.0595 14.3611 10.0595 16.1167C10.0595 17.8724 11.5034 19.375 13.2804 19.375C15.359 19.375 17.9293 17.5458 18.3419 12.4013L18.3578 12.2136H20V9.83737H18.3498V9.83713ZM16.1998 12.4746C15.8826 15.5531 14.3513 16.9904 13.4232 16.9904C13.0027 16.9904 12.4158 16.631 12.4158 15.9615C12.4158 15.2104 13.5026 12.932 15.946 12.2543L16.2316 12.1808L16.1998 12.4748V12.4746Z"/>
+      </svg>
+    </div>
+    <div>
+      <h1 class="text-[var(--primary)] text-sm font-semibold tracking-wide leading-tight">Zdesigner</h1>
+      <p class="text-[var(--text-muted)] text-[10px] font-medium tracking-wider uppercase">multi-agent design</p>
+    </div>
+  </div>
+
+  <!-- Agents -->
+  <div class="flex-1 overflow-y-auto scrollbar-thin p-3 space-y-1.5" id="agentsList">
+    <div class="text-[var(--text-muted)] text-[10px] font-semibold uppercase tracking-widest px-2.5 py-2">Agents</div>
+  </div>
+
+  <!-- Sessions -->
+  <div class="border-t border-[var(--border)] p-3 space-y-2">
+    <div class="text-[var(--text-muted)] text-[10px] font-semibold uppercase tracking-widest px-2.5">Token Usage</div>
+    <div class="px-2.5">
+      <div class="flex items-center justify-between text-xs">
+        <span class="text-white/50" id="totalTokensLabel">This session</span>
+        <span class="font-mono text-white/80" id="totalTokensValue">0</span>
+      </div>
+      <div class="mt-1 h-1 bg-[var(--bg-surface)] rounded-full overflow-hidden">
+        <div id="tokenBar" class="h-full bg-[var(--primary)] rounded-full transition-all duration-500" style="width:0%"></div>
+      </div>
+    </div>
+  </div>
+</aside>
+
+<!-- Main -->
+<div class="flex-1 flex flex-col min-w-0">
+  <!-- Header -->
+  <header class="h-12 flex items-center px-4 border-b border-[var(--border)] glass gap-3">
+    <button onclick="toggleSidebar()" class="md:hidden text-white/50 hover:text-white p-1 -ml-1">
+      <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/></svg>
+    </button>
+    <div class="flex items-center gap-2.5 text-xs">
+      <span class="text-[var(--text-muted)] font-medium">Status:</span>
+      <span id="statusBadge" class="flex items-center gap-1.5 font-medium text-sm">
+        <span class="w-1.5 h-1.5 rounded-full bg-[var(--text-muted)]"></span>
+        <span id="statusText">Ready</span>
+      </span>
+    </div>
+    <div class="ml-auto flex items-center gap-3">
+      <span class="text-[var(--text-muted)] text-xs font-mono" id="tokenCount">0 tokens</span>
+      <span id="timerDisplay" class="text-[var(--text-muted)] text-xs font-mono hidden">00:00</span>
+    </div>
+  </header>
+
+  <!-- Messages -->
+  <div id="messagesContainer" class="flex-1 overflow-y-auto scrollbar-thin px-4 py-4 space-y-2">
+    <!-- Empty state -->
+    <div id="emptyState" class="flex items-center justify-center h-full select-none">
+      <div class="text-center max-w-xs">
+        <div class="w-12 h-12 mx-auto mb-4 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border)] flex items-center justify-center">
+          <svg class="w-6 h-6 text-[var(--primary)]" viewBox="0 0 20 20" fill="currentColor">
+            <path d="M18.3498 9.83713L18.3339 9.65759C18.1831 7.93447 17.0963 4.69261 14.0816 4.69261C11.8445 4.69261 10.1545 6.97097 8.66311 8.97967C7.47302 10.5883 6.4419 11.9683 5.3073 11.9683C5.00574 11.9357 4.61708 11.7805 4.3792 11.4294C4.16497 11.1108 4.10948 10.7026 4.22046 10.2126C4.39489 9.43684 5.39463 8.7182 6.44963 7.95063C7.02864 7.54238 7.6238 7.10955 8.03634 6.69311C9.22643 5.5091 9.82932 4.65164 9.82932 3.2717C9.82932 1.89176 9.09157 1.20565 8.47276 0.911636C7.23514 0.323844 5.41851 0.666781 4.26026 1.69583C4.08583 1.85922 3.91117 2.01418 3.75243 2.16119C2.58622 3.23097 1.80094 3.95781 0 3.40232V5.63972C2.38791 6.72588 4.39512 4.65164 5.15675 3.69633C5.74372 3.06758 6.36253 2.70006 6.82283 2.70006H6.84671C7.05298 2.70825 7.22741 2.78995 7.35454 2.93696C7.56081 3.18204 7.64018 3.46786 7.60038 3.78622C7.51305 4.45594 6.83875 5.23967 5.60113 6.09713C4.14928 7.10159 1.7218 8.78374 1.53122 10.8987C1.3884 12.4177 2.15003 13.9365 3.34012 14.5243C6.11669 15.8798 7.80665 13.5444 9.5994 11.0783C10.9719 9.1756 12.273 7.37103 14.0818 7.37103C15.7081 7.37103 16.311 8.75916 16.311 9.63301V9.80459L16.1523 9.83713C12.2095 10.5558 10.0595 14.3611 10.0595 16.1167C10.0595 17.8724 11.5034 19.375 13.2804 19.375C15.359 19.375 17.9293 17.5458 18.3419 12.4013L18.3578 12.2136H20V9.83737H18.3498V9.83713ZM16.1998 12.4746C15.8826 15.5531 14.3513 16.9904 13.4232 16.9904C13.0027 16.9904 12.4158 16.631 12.4158 15.9615C12.4158 15.2104 13.5026 12.932 15.946 12.2543L16.2316 12.1808L16.1998 12.4748V12.4746Z"/>
+          </svg>
+        </div>
+        <h2 class="text-base font-semibold text-white/70 mb-1">Start a design session</h2>
+        <p class="text-sm text-white/40 leading-relaxed">Describe what you want to build — Zdesigner will research, design, and review your UI.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Input -->
+  <div class="border-t border-[var(--border)] px-4 py-3 bg-[var(--bg)]">
+    <form id="promptForm" class="relative flex items-end gap-2 max-w-4xl mx-auto">
+      <div class="flex-1 relative">
+        <textarea id="promptInput" rows="1" placeholder="Describe what you want to design..."
+          class="block w-full bg-[var(--bg-surface)] text-white text-sm rounded-xl px-4 py-2.5 pr-10 border border-[var(--border)] outline-none focus:border-[var(--primary)] focus:ring-1 focus:ring-[var(--primary)]/30 transition-all resize-none placeholder:text-[var(--text-muted)] min-h-[38px] max-h-[200px] leading-relaxed"></textarea>
+        <button type="button" id="clearBtn" class="absolute right-2.5 bottom-2.5 text-[var(--text-muted)] hover:text-white/60 transition-colors hidden">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <button type="submit" id="submitBtn" disabled
+        class="bg-[var(--primary)] text-[#14151A] rounded-xl px-4 h-[38px] flex items-center justify-center font-medium text-sm transition-all duration-200 hover:brightness-110 active:scale-[.97] disabled:opacity-30 disabled:cursor-not-allowed disabled:active:scale-100 flex-shrink-0">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 12h14M12 5l7 7-7 7"/></svg>
+      </button>
+    </form>
+    <p class="text-[10px] text-[var(--text-muted)] text-center mt-2">Zdesigner uses AI — outputs may vary. Review before use.</p>
+  </div>
+</div>
+
+<script>
+const AGENTS = [
+  { id: 'ux-researcher', label: 'UX Researcher' },
+  { id: 'ui-designer', label: 'UI Designer' },
+  { id: 'design-reviewer', label: 'Design Reviewer' },
+];
+
+// Configure marked
+marked.setOptions({
+  breaks: true,
+  gfm: true,
+  highlight: function(code, lang) {
+    if (lang && hljs.getLanguage(lang)) {
+      try { return hljs.highlight(code, { language: lang }).value; } catch (e) {}
+    }
+    try { return hljs.highlightAuto(code).value; } catch (e) {}
+    return code;
+  }
+});
+
+const $ = id => document.getElementById(id);
+const agentsList = $('agentsList');
+const messages = $('messagesContainer');
+const promptInput = $('promptInput');
+const promptForm = $('promptForm');
+const submitBtn = $('submitBtn');
+const clearBtn = $('clearBtn');
+const statusText = $('statusText');
+const statusBadge = $('statusBadge');
+const tokenCount = $('tokenCount');
+const emptyState = $('emptyState');
+const totalTokensValue = $('totalTokensValue');
+const tokenBar = $('tokenBar');
+const timerDisplay = $('timerDisplay');
+
+let totalTokens = 0;
+let sessionTokens = 0;
+let currentMsgEl = null;
+let currentContent = '';
+let isProcessing = false;
+let timerInterval = null;
+let seconds = 0;
+
+// Build agent list
+AGENTS.forEach(a => {
+  const agentSidebarSvgs = {
+    'ux-researcher': '<svg class="w-4 h-4 text-[var(--primary)]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>',
+    'ui-designer': '<svg class="w-4 h-4 text-[var(--primary)]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 21a4 4 0 01-4-4V5a2 2 0 012-2h4a2 2 0 012 2v12a4 4 0 01-4 4zm0 0h12a2 2 0 002-2v-4a2 2 0 00-2-2h-2.343M11 7.343l1.657-1.657a2 2 0 012.828 0l2.829 2.829a2 2 0 010 2.828l-8.486 8.485M7 17h.01"/></svg>',
+    'design-reviewer': '<svg class="w-4 h-4 text-[var(--primary)]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>',
+  };
+  const el = document.createElement('div');
+  el.id = `agent-${a.id}`;
+  el.className = 'flex items-center gap-2.5 px-3 py-2.5 rounded-xl bg-[var(--bg-surface)] border border-[var(--border)] transition-all duration-300';
+  el.innerHTML = `
+    <span class="flex-shrink-0">${agentSidebarSvgs[a.id]}</span>
+    <span class="text-xs text-white/80 font-medium flex-1">${a.label}</span>
+    <span class="agent-status w-2 h-2 rounded-full bg-[var(--text-muted)] flex-shrink-0" data-agent="${a.id}"></span>
+  `;
+  agentsList.appendChild(el);
+});
+
+function setAgentStatus(id, status) {
+  const dot = document.querySelector(`[data-agent="${id}"]`);
+  if (!dot) return;
+  dot.className = `w-2 h-2 rounded-full flex-shrink-0 ${
+    status === 'active' ? 'bg-[var(--primary)] pulse-dot' :
+    status === 'done' ? 'bg-[var(--primary)]' :
+    'bg-[var(--text-muted)]'
+  }`;
+}
+
+function setStatus(text, active) {
+  statusText.textContent = text;
+  const dot = statusBadge.querySelector('span:first-child');
+  dot.className = `w-1.5 h-1.5 rounded-full ${active ? 'bg-[var(--primary)] pulse-dot' : 'bg-[var(--text-muted)]'}`;
+}
+
+function startTimer() {
+  seconds = 0;
+  timerDisplay.classList.remove('hidden');
+  timerDisplay.textContent = '00:00';
+  clearInterval(timerInterval);
+  timerInterval = setInterval(() => {
+    seconds++;
+    const m = String(Math.floor(seconds / 60)).padStart(2, '0');
+    const s = String(seconds % 60).padStart(2, '0');
+    timerDisplay.textContent = `${m}:${s}`;
+  }, 1000);
+}
+
+function stopTimer() {
+  clearInterval(timerInterval);
+  timerDisplay.classList.add('hidden');
+}
+
+function updateTokens(input, output) {
+  sessionTokens += (input || 0) + (output || 0);
+  totalTokensValue.textContent = sessionTokens.toLocaleString();
+  const pct = Math.min((sessionTokens / 50000) * 100, 100);
+  tokenBar.style.width = `${pct}%`;
+}
+
+function scrollToBottom() {
+  requestAnimationFrame(() => {
+    messages.scrollTop = messages.scrollHeight;
+  });
+}
+
+function addMessage(type, content) {
+  if (emptyState && !emptyState.classList.contains('hidden')) emptyState.classList.add('hidden');
+
+  const el = document.createElement('div');
+  el.className = 'agent-enter';
+
+  if (type === 'user') {
+    el.innerHTML = `
+      <div class="flex items-start gap-3 px-1 py-2">
+        <div class="w-8 h-8 rounded-full bg-gradient-to-br from-white/10 to-white/5 border border-white/10 flex items-center justify-center flex-shrink-0 mt-0.5">
+          <span class="text-white/60 text-xs font-semibold">U</span>
+        </div>
+        <div class="flex-1 min-w-0 pt-1.5">
+          <div class="text-sm text-white/90 leading-relaxed">${escapeHtml(content)}</div>
+        </div>
+      </div>
+    `;
+  } else {
+    el.innerHTML = `
+      <div class="flex items-start gap-3 px-1 py-1">
+        <div class="w-8 h-8 rounded-full bg-[var(--bg-elevated)] border border-[var(--primary)]/20 flex items-center justify-center flex-shrink-0 mt-0.5">
+          <svg class="w-4 h-4 text-[var(--primary)]" viewBox="0 0 20 20" fill="currentColor">
+            <path d="M18.3498 9.83713L18.3339 9.65759C18.1831 7.93447 17.0963 4.69261 14.0816 4.69261C11.8445 4.69261 10.1545 6.97097 8.66311 8.97967C7.47302 10.5883 6.4419 11.9683 5.3073 11.9683C5.00574 11.9357 4.61708 11.7805 4.3792 11.4294C4.16497 11.1108 4.10948 10.7026 4.22046 10.2126C4.39489 9.43684 5.39463 8.7182 6.44963 7.95063C7.02864 7.54238 7.6238 7.10955 8.03634 6.69311C9.22643 5.5091 9.82932 4.65164 9.82932 3.2717C9.82932 1.89176 9.09157 1.20565 8.47276 0.911636C7.23514 0.323844 5.41851 0.666781 4.26026 1.69583C4.08583 1.85922 3.91117 2.01418 3.75243 2.16119C2.58622 3.23097 1.80094 3.95781 0 3.40232V5.63972C2.38791 6.72588 4.39512 4.65164 5.15675 3.69633C5.74372 3.06758 6.36253 2.70006 6.82283 2.70006H6.84671C7.05298 2.70825 7.22741 2.78995 7.35454 2.93696C7.56081 3.18204 7.64018 3.46786 7.60038 3.78622C7.51305 4.45594 6.83875 5.23967 5.60113 6.09713C4.14928 7.10159 1.7218 8.78374 1.53122 10.8987C1.3884 12.4177 2.15003 13.9365 3.34012 14.5243C6.11669 15.8798 7.80665 13.5444 9.5994 11.0783C10.9719 9.1756 12.273 7.37103 14.0818 7.37103C15.7081 7.37103 16.311 8.75916 16.311 9.63301V9.80459L16.1523 9.83713C12.2095 10.5558 10.0595 14.3611 10.0595 16.1167C10.0595 17.8724 11.5034 19.375 13.2804 19.375C15.359 19.375 17.9293 17.5458 18.3419 12.4013L18.3578 12.2136H20V9.83737H18.3498V9.83713ZM16.1998 12.4746C15.8826 15.5531 14.3513 16.9904 13.4232 16.9904C13.0027 16.9904 12.4158 16.631 12.4158 15.9615C12.4158 15.2104 13.5026 12.932 15.946 12.2543L16.2316 12.1808L16.1998 12.4748V12.4746Z"/>
+          </svg>
+        </div>
+        <div class="flex-1 min-w-0 pt-1">
+          <div class="prose-z text-sm" id="msgContent"></div>
+          <div id="msgTools" class="mt-2 space-y-1.5"></div>
+        </div>
+      </div>
+    `;
+  }
+
+  messages.appendChild(el);
+  scrollToBottom();
+  return el;
+}
+
+function ensureAssistant() {
+  if (!currentMsgEl || currentMsgEl.dataset.type === 'user') {
+    currentMsgEl = addMessage('assistant');
+    currentMsgEl.dataset.type = 'assistant';
+    currentContent = '';
+  }
+  return currentMsgEl;
+}
+
+function appendText(text) {
+  const el = ensureAssistant();
+  currentContent += text;
+  const div = el.querySelector('#msgContent');
+  const html = marked.parse(currentContent);
+  div.innerHTML = html;
+  // Highlight code blocks
+  div.querySelectorAll('pre code').forEach(b => hljs.highlightElement(b));
+  // Add copy buttons
+  div.querySelectorAll('pre').forEach(pre => {
+    if (pre.querySelector('.code-header')) return;
+    const code = pre.querySelector('code');
+    const lang = code?.className?.match(/language-(\w+)/)?.[1] || 'code';
+    const header = document.createElement('div');
+    header.className = 'code-header';
+    header.innerHTML = `<span>${escapeHtml(lang)}</span><button class="copy-btn flex items-center gap-1" onclick="copyCode(this)"><svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3"/></svg> Copy</button>`;
+    pre.prepend(header);
+  });
+  scrollToBottom();
+}
+
+function copyCode(btn) {
+  const code = btn.closest('pre').querySelector('code');
+  navigator.clipboard.writeText(code.textContent).then(() => {
+    btn.innerHTML = '<svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg> Copied';
+    setTimeout(() => { btn.innerHTML = '<svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3"/></svg> Copy'; }, 2000);
+  });
+}
+
+function addToolUse(data) {
+  const el = ensureAssistant();
+  const toolsDiv = el.querySelector('#msgTools');
+  const toolEl = document.createElement('div');
+  toolEl.className = 'tool-card bg-[var(--bg-surface)] rounded-xl border border-[var(--border)] overflow-hidden fade-in';
+  const inputStr = JSON.stringify(data.input, null, 2);
+  toolEl.innerHTML = `
+    <div class="flex items-center justify-between px-3 py-2 cursor-pointer select-none" onclick="this.nextElementSibling.classList.toggle('hidden'); this.querySelector('.chevron').classList.toggle('rotate-90')">
+      <div class="flex items-center gap-2 min-w-0">
+        <svg class="w-3.5 h-3.5 text-[var(--primary)] flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
+        <span class="text-white/80 text-xs font-medium truncate">${escapeHtml(data.name)}</span>
+      </div>
+      <div class="flex items-center gap-2 flex-shrink-0">
+        <span class="text-[var(--text-muted)] text-[10px] font-mono hidden sm:inline">${data.id ? escapeHtml(data.id.slice(0, 8)) : ''}</span>
+        <svg class="chevron w-3 h-3 text-[var(--text-muted)] transition-transform duration-200" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
+      </div>
+    </div>
+    <pre class="json-view font-mono text-[11px] text-[var(--text-muted)] px-3 pb-2 overflow-x-auto hidden leading-relaxed">${escapeHtml(inputStr)}</pre>
+  `;
+  toolsDiv.appendChild(toolEl);
+  scrollToBottom();
+}
+
+function addTask(type, data) {
+  const el = document.createElement('div');
+  el.className = 'task-card fade-in mx-1 my-1';
+
+  const agentSvgs = {
+    'ux-researcher': '<svg class="w-3.5 h-3.5 text-[var(--primary)]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>',
+    'ui-designer': '<svg class="w-3.5 h-3.5 text-[var(--primary)]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 21a4 4 0 01-4-4V5a2 2 0 012-2h4a2 2 0 012 2v12a4 4 0 01-4 4zm0 0h12a2 2 0 002-2v-4a2 2 0 00-2-2h-2.343M11 7.343l1.657-1.657a2 2 0 012.828 0l2.829 2.829a2 2 0 010 2.828l-8.486 8.485M7 17h.01"/></svg>',
+    'design-reviewer': '<svg class="w-3.5 h-3.5 text-[var(--primary)]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>',
+  };
+  const iconSvg = agentSvgs[data.subagent_type] || '<svg class="w-3.5 h-3.5 text-[var(--text-muted)]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/></svg>';
+
+  if (type === 'started') {
+    el.innerHTML = `<span class="flex-shrink-0">${iconSvg}</span><span class="text-[var(--primary)] font-medium flex-1">${escapeHtml(data.description || 'Task started')}</span><span class="w-1.5 h-1.5 rounded-full bg-[var(--primary)] pulse-dot inline-block flex-shrink-0"></span>`;
+    if (data.subagent_type) setAgentStatus(data.subagent_type, 'active');
+  } else if (type === 'progress') {
+    el.innerHTML = `<span class="flex-shrink-0">${iconSvg}</span><div class="flex-1 min-w-0"><div class="text-white/80 font-medium text-xs">${escapeHtml(data.description || '')}</div>${data.summary ? `<div class="text-[var(--text-muted)] text-[11px] mt-0.5 truncate">${escapeHtml(data.summary)}</div>` : ''}</div>`;
+  } else if (type === 'complete') {
+    el.innerHTML = `<span class="flex-shrink-0">${iconSvg}</span><span class="text-white/60 flex-1 text-xs">${escapeHtml(data.summary || 'Task complete')}</span><svg class="w-3.5 h-3.5 text-[var(--primary)] flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/></svg>`;
+    if (data.subagent_type) setAgentStatus(data.subagent_type, 'done');
+  }
+
+  messages.appendChild(el);
+  scrollToBottom();
+}
+
+function addError(msg) {
+  const el = document.createElement('div');
+  el.className = 'flex items-start gap-3 px-4 py-3 rounded-xl bg-red-900/15 border border-red-800/20 text-xs text-red-300/90 fade-in mx-1 my-1';
+  el.innerHTML = `<svg class="w-4 h-4 text-red-400 flex-shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-1.964-.833-2.732 0L4.082 16.5c-.77.833.192 2.5 1.732 2.5z"/></svg><span>${escapeHtml(msg)}</span>`;
+  messages.appendChild(el);
+  scrollToBottom();
+}
+
+function escapeHtml(s) {
+  const d = document.createElement('div');
+  d.textContent = s;
+  return d.innerHTML;
+}
+
+// Textarea auto-resize
+promptInput.addEventListener('input', () => {
+  promptInput.style.height = 'auto';
+  promptInput.style.height = Math.min(promptInput.scrollHeight, 200) + 'px';
+  submitBtn.disabled = !promptInput.value.trim() || isProcessing;
+  clearBtn.classList.toggle('hidden', !promptInput.value);
+});
+
+clearBtn.addEventListener('click', () => {
+  promptInput.value = '';
+  promptInput.style.height = 'auto';
+  submitBtn.disabled = true;
+  clearBtn.classList.add('hidden');
+  promptInput.focus();
+});
+
+// Cmd+Enter / Ctrl+Enter to submit
+promptInput.addEventListener('keydown', (e) => {
+  if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
+    e.preventDefault();
+    promptForm.dispatchEvent(new Event('submit'));
+  }
+});
+
+// SSE
+async function sendPrompt(prompt) {
+  if (isProcessing) return;
+  isProcessing = true;
+  submitBtn.disabled = true;
+
+  AGENTS.forEach(a => setAgentStatus(a.id, 'idle'));
+  totalTokens = 0;
+  tokenCount.textContent = '0 tokens';
+  currentMsgEl = null;
+  currentContent = '';
+
+  addMessage('user', prompt);
+  setStatus('Working...', true);
+  startTimer();
+
+  try {
+    const resp = await fetch('/api/design', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ prompt }),
+    });
+
+    const reader = resp.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = '';
+
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+
+      buffer += decoder.decode(value, { stream: true });
+      const lines = buffer.split('\n');
+      buffer = lines.pop() || '';
+
+      let event = '', data = '';
+      for (const line of lines) {
+        if (line.startsWith('event: ')) event = line.slice(7).trim();
+        else if (line.startsWith('data: ')) {
+          data = line.slice(6);
+          try { handleEvent(event, JSON.parse(data)); } catch {}
+          event = ''; data = '';
+        }
+      }
+    }
+  } catch (err) {
+    setStatus('Connection error', false);
+    addError(err.message || 'Connection lost');
+  } finally {
+    isProcessing = false;
+    submitBtn.disabled = !promptInput.value.trim();
+    stopTimer();
+  }
+}
+
+function handleEvent(event, data) {
+  switch (event) {
+    case 'token':
+      appendText(data.text);
+      break;
+    case 'tool_use':
+      addToolUse(data);
+      break;
+    case 'task_started':
+      addTask('started', data);
+      setStatus(data.description || 'Agent working...', true);
+      break;
+    case 'task_progress':
+      addTask('progress', data);
+      break;
+    case 'task_complete':
+      addTask('complete', data);
+      break;
+    case 'result':
+      if (data.result) appendText(data.result);
+      if (data.usage) {
+        const t = (data.usage.input_tokens || 0) + (data.usage.output_tokens || 0);
+        totalTokens = t;
+        tokenCount.textContent = `${t.toLocaleString()} tokens`;
+        updateTokens(data.usage.input_tokens, data.usage.output_tokens);
+      }
+      if (data.duration_ms) {
+        setStatus(`Done in ${(data.duration_ms / 1000).toFixed(1)}s`, false);
+      }
+      break;
+    case 'error':
+      addError(data.error || 'Unknown error');
+      setStatus('Failed', false);
+      break;
+    case 'done':
+      if (currentContent) {
+        const el = ensureAssistant();
+        const div = el.querySelector('#msgContent');
+        div.querySelectorAll('pre code').forEach(b => hljs.highlightElement(b));
+      }
+      break;
+  }
+}
+
+promptForm.addEventListener('submit', (e) => {
+  e.preventDefault();
+  const text = promptInput.value.trim();
+  if (!text || isProcessing) return;
+  promptInput.value = '';
+  promptInput.style.height = 'auto';
+  clearBtn.classList.add('hidden');
+  submitBtn.disabled = true;
+  sendPrompt(text);
+});
+
+function toggleSidebar() {
+  document.body.classList.toggle('sidebar-open');
+  document.getElementById('sidebarOverlay').classList.toggle('hidden');
+}
+</script>
+</body>
+</html>

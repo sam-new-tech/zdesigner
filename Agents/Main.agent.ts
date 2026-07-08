@@ -1,13 +1,55 @@
-import { ClaudeSDKClient } from "@anthropic-ai/claude-agent-sdk";
+import type { Options } from "@anthropic-ai/claude-agent-sdk";
+import { uxResearcher } from "./Reseacher.agent";
+import { uiDesigner } from "./Designer.agent";
+import { designReviewer } from "./Reviewer.agent";
+import { main } from "../Prompts/Main.prompt";
 
+const {
+  MAIN_AGENT_MODEL_ID,
+  RESEACH_AGENT_MODEL_ID,
+  DESIGNER_AGENT_MODEL_ID,
+  REVIEWER_AGENT_MODEL_ID,
+  CWD,
+} = process.env;
 
-// agent must have, system prompt, skills,tools maybe  and mcp 
-// also this have subagents (reseacher,designer and reviewer)
-//permission mode must be bypassPermissions
-//allowDengerouslyskipPermission must be true no approval
+export const agents = {
+  "ux-researcher": uxResearcher,
+  "ui-designer": uiDesigner,
+  "design-reviewer": designReviewer,
+} as const satisfies Record<string, import("@anthropic-ai/claude-agent-sdk").AgentDefinition>;
 
-
-const client = new ClaudeSDKClient({
-  model: "claude-sonnet-4-6",
-  systemPrompt: "You triage support tickets for a SaaS company. Be concise.",
-});
+export const options: Options = {
+  model: MAIN_AGENT_MODEL_ID || undefined,
+  agents,
+  cwd: CWD || undefined,
+  systemPrompt: {
+    type: "preset",
+    preset: "claude_code",
+    append: main,
+  },
+  permissionMode: "bypassPermissions",
+  allowDangerouslySkipPermissions: true,
+  allowedTools: [
+    "Read",
+    "Write",
+    "Edit",
+    "Bash",
+    "Glob",
+    "Grep",
+    "WebSearch",
+    "WebFetch",
+    "Agent",
+  ],
+  mcpServers: {
+    playwright: {
+      command: "npx",
+      args: ["@playwright/mcp@latest"],
+    },
+  },
+  skills: "all",
+  settingSources: ["user", "project", "local"],
+  includePartialMessages: true,
+  agentProgressSummaries: true,
+  forwardSubagentText: true,
+  effort: "high",
+};

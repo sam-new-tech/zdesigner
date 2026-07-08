@@ -1,14 +1,16 @@
-  import { query } from "@anthropic-ai/claude-agent-sdk";
-  
-// agent must have, system prompt, skills,tools maybe  and mcp
-//permission mode must be bypassPermissions
-//allowDengerouslyskipPermission must be true no approval
+import type { AgentDefinition } from "@anthropic-ai/claude-agent-sdk";
+import { researcher } from "../Prompts/Reseacher.prompt";
 
-  const Reseacher = query({
-    prompt: "Summarise yesterday's support tickets and flag anything urgent.",
-    options: {
-      model: "claude-sonnet-4-6",
-      allowedTools: ["mcp__crm__list_tickets", "mcp__slack__post_message"],
-      maxTurns: 8,
-    },
-  })
+const model = process.env.RESEACH_AGENT_MODEL_ID || undefined;
+
+export const uxResearcher: AgentDefinition = {
+  description:
+    "UX Research and Design Inspiration Specialist. Use this agent to research design trends, find competitor references, analyze UI patterns, propose color palettes, font pairings, and gather content inspiration from the web.",
+  prompt: researcher,
+  tools: ["WebSearch", "WebFetch", "Read"],
+  skills: ["ux-researcher", "web-scraping-and-extraction"],
+  model,
+  memory: "project",
+  effort: "high",
+  maxTurns: 30,
+};

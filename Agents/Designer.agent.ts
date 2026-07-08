@@ -1,14 +1,16 @@
-import { query } from "@anthropic-ai/claude-agent-sdk";
-  
-// agent must have, system prompt, skills,tools maybe  and mcp
-//permission mode must be bypassPermissions
-//allowDengerouslyskipPermission must be true no approval
+import type { AgentDefinition } from "@anthropic-ai/claude-agent-sdk";
+import { designer } from "../Prompts/Designer.prompt";
 
-  const Designer = query({
-    prompt: "Summarise yesterday's support tickets and flag anything urgent.",
-    options: {
-      model: "claude-sonnet-4-6",
-      allowedTools: ["mcp__crm__list_tickets", "mcp__slack__post_message"],
-      maxTurns: 8,
-    },
-  })
+const model = process.env.DESIGNER_AGENT_MODEL_ID || undefined;
+
+export const uiDesigner: AgentDefinition = {
+  description:
+    "UI Designer and Frontend Developer Specialist. Use this agent to translate UX research, wireframes, and design specs into production-ready, responsive, and visually stunning React/HTML code styled with TailwindCSS.",
+  prompt: designer,
+  tools: ["Read", "Write", "Edit", "Bash", "Glob", "Grep"],
+  skills: ["ui-designer", "tailwindcss-layout-patterns"],
+  model,
+  memory: "project",
+  effort: "xhigh",
+  maxTurns: 100,
+};
